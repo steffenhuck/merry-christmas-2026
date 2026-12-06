@@ -1,1 +1,475 @@
-a dummy
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tiers of Joy</title>
+<meta name="description" content="A Christmas card to be solved. Tap a bauble, its neighbours turn. Make every row of the tree one colour.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0c1431;
+    --bg2:#16224d;
+    --ink:#f3ecdc;
+    --soft:rgba(243,236,220,.62);
+    --faint:rgba(243,236,220,.34);
+    --line:rgba(243,236,220,.16);
+    --gold:#e9b949;
+    --gold-soft:rgba(233,185,73,.55);
+    --pine:#163a2c;
+    --pine2:#0f2a20;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:radial-gradient(120% 70% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #080d22 100%);
+    color:var(--ink);
+    font-family:"Spectral",Georgia,serif;
+    font-weight:300;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  #stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .wrap{
+    position:relative;z-index:1;
+    max-width:480px;margin:0 auto;
+    padding:28px 20px 40px;
+    padding-top:calc(28px + env(safe-area-inset-top));
+    text-align:center;
+  }
+  h1{
+    font-weight:600;font-style:italic;
+    font-size:clamp(2.1rem,9vw,2.8rem);
+    letter-spacing:.01em;margin:0;line-height:1.05;
+    color:var(--ink);
+  }
+  .tag{
+    margin:8px 0 0;font-size:.98rem;font-style:italic;color:var(--soft);
+    letter-spacing:.04em;
+  }
+  .levels{display:flex;justify-content:center;gap:8px;margin:22px 0 12px}
+  .levels button, .ctrl button{
+    font-family:inherit;font-size:.92rem;font-weight:400;
+    color:var(--soft);background:transparent;
+    border:1px solid var(--line);border-radius:999px;
+    padding:7px 16px;cursor:pointer;letter-spacing:.04em;
+    transition:color .2s,border-color .2s,background .2s;
+  }
+  .levels button.on{color:var(--bg);background:var(--ink);border-color:var(--ink);font-weight:600}
+  .levels button:not(.on):hover{color:var(--ink);border-color:var(--soft)}
+  .meta{
+    font-size:.92rem;color:var(--soft);letter-spacing:.06em;margin:6px 0 4px;
+    font-variant-numeric:tabular-nums;
+  }
+  .meta b{font-weight:600;color:var(--ink)}
+  .meta .sep{opacity:.5;margin:0 .35em}
+  .stage{position:relative;margin:2px auto 0;width:100%}
+  svg.tree{width:100%;height:auto;display:block;overflow:visible}
+  .bauble{cursor:pointer}
+  .bauble.busy{cursor:default}
+  .ctrl{display:flex;justify-content:center;gap:8px;margin:14px 0 0}
+  .ctrl button:hover{color:var(--ink);border-color:var(--soft)}
+  .ctrl button:disabled{opacity:.35;cursor:default}
+  .ctrl button:disabled:hover{color:var(--soft);border-color:var(--line)}
+  .how{
+    margin:26px auto 0;max-width:400px;
+    font-size:.95rem;line-height:1.55;color:var(--soft);text-align:left;
+  }
+  .how p{margin:0 0 10px}
+  .how em{color:var(--ink);font-style:italic}
+  /* win card (pops up over the lit tree) */
+  .modal{
+    position:fixed;inset:0;z-index:3;display:none;
+    align-items:center;justify-content:center;padding:24px;
+    background:rgba(6,10,26,.55);
+    opacity:0;transition:opacity .6s ease;
+  }
+  .modal.show{display:flex}
+  .modal.in{opacity:1}
+  .card{
+    width:100%;max-width:360px;
+    border:1px solid rgba(243,236,220,.22);border-radius:16px;
+    padding:24px 22px 20px;
+    background:linear-gradient(180deg,#182652,#0f1a3d);
+    box-shadow:0 30px 80px rgba(0,0,0,.55);
+    transform:translateY(10px);transition:transform .6s ease;
+    text-align:center;
+  }
+  .modal.in .card{transform:none}
+  .card h2{
+    margin:0;font-weight:600;font-style:italic;font-size:1.9rem;line-height:1.1;color:var(--gold)
+  }
+  .card .verdict{margin:6px 0 0;font-size:1rem;color:var(--ink);font-style:italic}
+  .score{
+    display:flex;justify-content:center;gap:34px;margin:18px 0 4px;
+    font-variant-numeric:tabular-nums;
+  }
+  .score div{min-width:90px}
+  .score b{display:block;font-size:2.6rem;line-height:1;font-weight:600;color:var(--ink)}
+  .score b.gold{color:var(--gold)}
+  .score span{display:block;margin-top:6px;font-size:.8rem;letter-spacing:.14em;text-transform:lowercase;color:var(--soft)}
+  .card .greet{
+    margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line);
+    font-size:1.08rem;line-height:1.5;color:var(--ink);font-style:italic;
+  }
+  .card .greet small{display:block;font-size:.85rem;color:var(--soft);margin-top:4px;font-style:normal;letter-spacing:.08em}
+  .card .ctrl{margin-top:16px}
+  .card .ctrl button.ghost{border-color:transparent}
+  /* snow */
+  #snow{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden;display:none}
+  #snow.on{display:block}
+  #snow span{
+    position:absolute;top:-10px;border-radius:50%;background:#fff;opacity:.85;
+    animation:fall linear infinite;
+  }
+  @keyframes fall{
+    0%{transform:translate3d(0,-10px,0)}
+    100%{transform:translate3d(var(--dx),105vh,0)}
+  }
+  footer{margin-top:44px;font-size:.78rem;letter-spacing:.34em;text-transform:lowercase}
+  footer a{color:var(--faint);text-decoration:none;font-style:italic;transition:color .2s}
+  footer a:hover{color:var(--gold)}
+  footer .with{color:var(--faint);opacity:.6;font-style:italic}
+  @media (prefers-reduced-motion:reduce){
+    #snow span{animation:none;display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="snow"></div>
+<div class="modal" id="modal">
+  <div class="card">
+    <h2>Lights on.</h2>
+    <p class="verdict" id="verdict"></p>
+    <div class="score">
+      <div><b id="youN">0</b><span>your taps</span></div>
+      <div><b id="parN">0</b><span>the solver</span></div>
+    </div>
+    <p class="greet">Merry Christmas, and a bright new year.<small>from steffen</small></p>
+    <div class="ctrl">
+      <button id="again">another puzzle</button>
+      <button id="admire" class="ghost">look at the tree</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <h1>Tiers of Joy</h1>
+  <p class="tag">a christmas card to be solved</p>
+
+  <div class="levels" id="levels">
+    <button data-l="easy">easy</button>
+    <button data-l="medium">medium</button>
+    <button data-l="hard">hard</button>
+  </div>
+  <div class="meta" id="meta"></div>
+
+  <div class="stage">
+    <svg class="tree" id="tree" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+
+  <div class="ctrl">
+    <button id="undo">take back</button>
+    <button id="restart">restart</button>
+    <button id="next">next puzzle</button>
+  </div>
+
+
+  <div class="how">
+    <p><em>Tap any bauble.</em> The baubles around it, the ring of its neighbours, turn one step clockwise. The bauble you tapped stays where it is.</p>
+    <p><em>The goal is a tidy tree:</em> every row a single colour. There are exactly as many baubles of each colour as there are places in one row, so the finished tree can look only one way. A faint shadow of each colour on the tree shows you which row it belongs to.</p>
+    <p>When every row is done, the lights come on. Try to get there in as few taps as you can. <em>Par</em> is the fewest taps that can possibly do it.</p>
+    <p>If you regret a tap, you can <em>take it back</em>. But a take-back counts as a tap too, so it costs you one. <em>Restart</em> puts the puzzle back to the beginning and sets your taps to zero.</p>
+  </div>
+
+  <footer><a href="https://steffenhuck.github.io">steffen huck</a> <span class="with">with claude</span></footer>
+</div>
+
+<script>
+// ---------- puzzles (exact par computed offline by bidirectional search) ----------
+const PUZ = {"easy":{"R":4,"puzzles":[[4,"0331232123"],[5,"0233321321"],[6,"3123320231"],[6,"2303332112"],[6,"2230233131"],[6,"3203233211"],[6,"1233203321"],[6,"3332213021"],[6,"3203331212"],[6,"3212333201"]]},"medium":{"R":5,"puzzles":[[7,"144304341324223"],[7,"221333241443044"],[7,"023313124442443"],[8,"122334042444313"],[8,"134341322044234"],[8,"330421122444433"],[8,"032412443434312"],[8,"424302443211334"],[8,"302444212333414"],[8,"042142443423133"]]},"hard":{"R":6,"puzzles":[[10,"201513322554453435544"],[11,"032341451235445554352"],[11,"011543444355243253525"],[11,"123440523142353554554"],[11,"252312401353354454545"],[11,"052331421354254555344"],[11,"533110244322543554545"],[12,"402352314143453552554"],[12,"110223543255433545544"],[12,"122532340345555544143"]]}};
+
+// colour per row index (row 1 = top). Each colour has as many baubles as its row has places.
+const COLS = [
+  {n:'red',   a:'#ff7a85', b:'#d8303f', c:'#7a1020'},
+  {n:'gold',  a:'#ffe08a', b:'#e9b949', c:'#8a5f10'},
+  {n:'ice',   a:'#ffffff', b:'#dfe9f4', c:'#8ea3bb'},
+  {n:'blue',  a:'#9cc3ff', b:'#4a86e8', c:'#1d3f85'},
+  {n:'green', a:'#b9f0c2', b:'#5cc66f', c:'#1f6b32'},
+  {n:'plum',  a:'#e6b6f3', b:'#a35bbf', c:'#4f1f66'},
+];
+
+// ---------- geometry ----------
+const S = 100;               // lattice spacing in SVG units
+const RAD = 42;              // bauble radius
+const ROWH = S*Math.sqrt(3)/2;
+
+let level = 'easy', pidx = 0, R = 4, n = 0;
+const deck = {};   // per level: a shuffled order of its puzzles, dealt one by one, reshuffled when used up
+function draw(){
+  const m = PUZ[level].puzzles.length;
+  let d = deck[level];
+  if(!d || d.i >= d.order.length){
+    const order = [...Array(m).keys()];
+    for(let i=m-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+    if(d && m>1 && order[0]===d.order[d.order.length-1]) [order[0],order[m-1]]=[order[m-1],order[0]];
+    d = deck[level] = {order, i:0};
+  }
+  pidx = d.order[d.i++];
+}
+let pos = [], nbrs = [], state = [], history = [], moves = 0, busy = false, solved = false;
+
+function buildGeom(rows){
+  R = rows; pos = []; nbrs = [];
+  const idx = {};
+  for(let r=1;r<=R;r++) for(let i=1;i<=r;i++){ idx[r+','+i]=pos.length; pos.push({r,i,x:(i-(r+1)/2)*S, y:(r-1)*ROWH}); }
+  n = pos.length;
+  pos.forEach((p,k)=>{
+    const cand=[[p.r,p.i-1],[p.r,p.i+1],[p.r-1,p.i-1],[p.r-1,p.i],[p.r+1,p.i],[p.r+1,p.i+1]];
+    const ns=cand.map(c=>idx[c[0]+','+c[1]]).filter(v=>v!==undefined);
+    ns.sort((a,b)=>Math.atan2(pos[a].y-p.y,pos[a].x-p.x)-Math.atan2(pos[b].y-p.y,pos[b].x-p.x));
+    nbrs.push(ns);
+  });
+}
+
+// ---------- svg ----------
+const svg = document.getElementById('tree');
+const NS = 'http://www.w3.org/2000/svg';
+function el(t,a,parent){ const e=document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); if(parent) parent.appendChild(e); return e; }
+let gB = [], lightsG, starG, glowEl;
+
+function drawTree(){
+  svg.innerHTML='';
+  const W = (R+1.6)*S, top = -1.9*S, H = (R-1)*ROWH + 2.0*S - top;
+  svg.setAttribute('viewBox', `${-W/2} ${top} ${W} ${H}`);
+  const defs = el('defs',{},svg);
+  COLS.forEach((c,i)=>{
+    const g = el('radialGradient',{id:'g'+i,cx:'35%',cy:'30%',r:'75%'},defs);
+    el('stop',{offset:'0%','stop-color':c.a},g);
+    el('stop',{offset:'45%','stop-color':c.b},g);
+    el('stop',{offset:'100%','stop-color':c.c},g);
+  });
+  const sg = el('radialGradient',{id:'starglow',cx:'50%',cy:'50%',r:'50%'},defs);
+  el('stop',{offset:'0%','stop-color':'#ffe9a8','stop-opacity':'.9'},sg);
+  el('stop',{offset:'100%','stop-color':'#ffe9a8','stop-opacity':'0'},sg);
+  const f = el('filter',{id:'soft',x:'-20%',y:'-20%',width:'140%',height:'140%'},defs);
+  el('feGaussianBlur',{stdDeviation:'6'},f);
+  const f2 = el('filter',{id:'lightglow',x:'-100%',y:'-100%',width:'300%',height:'300%'},defs);
+  el('feGaussianBlur',{stdDeviation:'5'},f2);
+
+  // tree silhouette
+  const apexY = -1.05*S, baseY = (R-1)*ROWH + 0.85*S, halfW = (R/2+0.75)*S;
+  const sil = el('g',{},svg);
+  const clip = el('clipPath',{id:'treeclip'},defs);
+  // layered tiers (soft scallops)
+  const tiers = R;
+  for(let t=0;t<tiers;t++){
+    const y0 = apexY + (t)*(baseY-apexY)/tiers;
+    const y1 = apexY + (t+1)*(baseY-apexY)/tiers + 0.22*S;
+    const w0 = halfW*(t)/tiers + 0.25*S, w1 = halfW*(t+1)/tiers + 0.25*S;
+    const d = `M ${-w0} ${y0} L ${w0} ${y0} L ${w1} ${y1} Q 0 ${y1+0.18*S} ${-w1} ${y1} Z`;
+    el('path',{d,fill:t%2?'var(--pine2)':'var(--pine)'},sil);
+    el('path',{d},clip);
+  }
+  // faint row tint showing the target colour of each row (clipped to the tree)
+  const tint = el('g',{'clip-path':'url(#treeclip)'},sil);
+  for(let r=1;r<=R;r++){
+    const y = (r-1)*ROWH;
+    el('rect',{x:-halfW-S,y:y-ROWH/2,width:2*halfW+2*S,height:ROWH,fill:COLS[r-1].b,opacity:'.13'},tint);
+  }
+  // trunk + pot
+  el('rect',{x:-0.22*S,y:baseY-0.1*S,width:0.44*S,height:0.75*S,rx:6,fill:'#4a2d1a'},svg);
+  el('path',{d:`M ${-0.75*S} ${baseY+0.55*S} L ${0.75*S} ${baseY+0.55*S} L ${0.6*S} ${baseY+1.1*S} L ${-0.6*S} ${baseY+1.1*S} Z`,fill:'#8a3b2a'},svg);
+
+  // star
+  starG = el('g',{transform:`translate(0 ${-1.25*S})`},svg);
+  glowEl = el('circle',{r:1.1*S,fill:'url(#starglow)',opacity:'.35'},starG);
+  let d='';
+  for(let k=0;k<10;k++){ const a=-Math.PI/2+k*Math.PI/5, rr=k%2?0.19*S:0.46*S; d+=(k?'L':'M')+(rr*Math.cos(a)).toFixed(1)+' '+(rr*Math.sin(a)).toFixed(1)+' '; }
+  el('path',{d:d+'Z',fill:'var(--gold)'},starG);
+
+  // lights string (hidden until solved)
+  lightsG = el('g',{opacity:'0'},svg);
+  const pts=[];
+  for(let r=1;r<R;r++){
+    const y=(r-1)*ROWH+ROWH/2, w=(r/2+0.45)*S;
+    const dir = r%2?1:-1;
+    for(let k=0;k<=r+1;k++){ pts.push([ -dir*w + dir*2*w*k/(r+1), y + (k%2?0.12:-0.12)*S ]); }
+  }
+  el('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#2b1a0e',opacity:'.6','stroke-width':'3'},lightsG);
+  const lc=['#ffd36a','#ff8f8f','#9ad8ff','#b8ffb0','#ffffff'];
+  pts.forEach((p,k)=>{
+    el('circle',{cx:p[0],cy:p[1],r:10,fill:lc[k%5],filter:'url(#lightglow)',opacity:'.9'},lightsG);
+    el('circle',{cx:p[0],cy:p[1],r:5,fill:lc[k%5]},lightsG);
+  });
+
+  // baubles
+  gB = [];
+  const layer = el('g',{},svg);
+  pos.forEach((p,k)=>{
+    const g = el('g',{class:'bauble',transform:`translate(${p.x} ${p.y})`},layer);
+    el('rect',{x:-7,y:-RAD-9,width:14,height:12,rx:3,fill:'#c9a24a'},g);          // cap
+    el('circle',{r:RAD+4,fill:'#000',opacity:'.22',cx:3,cy:5},g);                 // shadow
+    const c = el('circle',{r:RAD,fill:'url(#g0)'},g);
+    el('ellipse',{cx:-14,cy:-18,rx:10,ry:6,fill:'#fff',opacity:'.55',transform:'rotate(-30 -14 -18)'},g); // gloss
+    g.addEventListener('pointerdown',ev=>{ev.preventDefault();tap(k);});
+    gB.push({g,c});
+  });
+}
+
+function paint(){
+  pos.forEach((p,k)=>{ gB[k].c.setAttribute('fill','url(#g'+state[k]+')'); gB[k].g.setAttribute('transform',`translate(${p.x} ${p.y})`); });
+}
+
+// ---------- game ----------
+function load(){
+  const P = PUZ[level];
+  buildGeom(P.R);
+  state = P.puzzles[pidx][1].split('').map(Number);
+  history = []; moves = 0; solved = false; busy = false;
+  drawTree(); paint();
+  document.getElementById('modal').classList.remove('show','in');
+  document.getElementById('snow').classList.remove('on');
+  document.getElementById('snow').innerHTML='';
+  renderMeta();
+}
+
+function par(){ return PUZ[level].puzzles[pidx][0]; }
+
+function renderMeta(){
+  document.getElementById('meta').innerHTML =
+    `taps <b>${moves}</b><span class="sep">·</span>par <b>${par()}</b>`;
+  document.getElementById('undo').disabled = history.length===0 || solved;
+  document.getElementById('restart').disabled = moves===0 && !solved;
+}
+function isSolved(){ return pos.every((p,k)=>state[k]===p.r-1); }
+
+function spin(k, dir, done){
+  // dir = +1 clockwise (a tap), -1 anticlockwise (a take-back); same path, same speed, reversed
+  const ns = nbrs[k];
+  busy = true;
+  gB.forEach(b=>b.g.classList.add('busy'));
+  const tg = gB[k].g, p0 = pos[k];
+  ns.forEach(j=>gB[j].g.parentNode.appendChild(gB[j].g));   // movers to the front
+  const from = ns.map(j=>Math.atan2(pos[j].y-p0.y,pos[j].x-p0.x));
+  const deltas = ns.map((j,q)=>{
+    const a=from[q], b=from[(q+dir+ns.length)%ns.length]; let d=b-a;
+    if(dir>0){ while(d<=0) d+=2*Math.PI; } else { while(d>=0) d-=2*Math.PI; }
+    return d;
+  });
+  const T = 330 + 40*ns.length, t0 = performance.now();
+  const ease = t=>t<.5?2*t*t:-1+(4-2*t)*t;
+  function frame(now){
+    let t=Math.min(1,(now-t0)/T), e=ease(t);
+    ns.forEach((j,q)=>{
+      const a=from[q]+deltas[q]*e;
+      gB[j].g.setAttribute('transform',`translate(${(p0.x+S*Math.cos(a)).toFixed(2)} ${(p0.y+S*Math.sin(a)).toFixed(2)})`);
+    });
+    const sc = 1+0.08*Math.sin(Math.PI*t);
+    tg.setAttribute('transform',`translate(${p0.x} ${p0.y}) scale(${sc.toFixed(3)})`);
+    if(t<1) requestAnimationFrame(frame);
+    else{
+      busy=false;
+      gB.forEach(b=>b.g.classList.remove('busy'));
+      done();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+function tap(k){
+  if(busy||solved) return;
+  const ns = nbrs[k]; if(ns.length<2) return;
+  history.push({state:state.slice(), k});
+  moves++;
+  renderMeta();
+  spin(k, +1, ()=>{
+    const old = state.slice();
+    ns.forEach((j,q)=>{ state[ns[(q+1)%ns.length]] = old[j]; });
+    paint(); renderMeta();
+    if(isSolved()) win();
+  });
+}
+
+function undo(){
+  if(busy||solved||!history.length) return;
+  const h = history.pop();
+  moves++;
+  renderMeta();
+  spin(h.k, -1, ()=>{ state = h.state; paint(); renderMeta(); });
+}
+function restart(){ if(busy) return; if(solved){ load(); return; } state=PUZ[level].puzzles[pidx][1].split('').map(Number); history=[]; moves=0; paint(); renderMeta(); }
+function next(){ if(busy) return; draw(); load(); }
+
+function win(){
+  solved = true;
+  const p = par();
+  renderMeta();
+  // lights on, one by one
+  lightsG.setAttribute('opacity','1');
+  const bulbs=[...lightsG.querySelectorAll('circle')];
+  bulbs.forEach((c,i)=>{ c.setAttribute('opacity','0'); setTimeout(()=>c.setAttribute('opacity',i%2?'1':'.9'), 120+ (i>>1)*55); });
+  glowEl.setAttribute('opacity','.9');
+  starG.animate([{transform:'translate(0px,-125px) scale(1)'},{transform:'translate(0px,-125px) scale(1.25)'},{transform:'translate(0px,-125px) scale(1)'}],{duration:1600,iterations:1,easing:'ease-in-out'});
+  // the card pops up once the lights are on
+  const over = moves-p;
+  document.getElementById('verdict').textContent =
+    over<=0 ? 'Perfect. Nobody can do it in fewer.' :
+    over<=2 ? `Close. The solver needed ${p}.` :
+              `The solver needed ${p}. Fancy another go?`;
+  document.getElementById('youN').textContent = moves;
+  document.getElementById('youN').className = over<=0 ? 'gold' : '';
+  document.getElementById('parN').textContent = p;
+  const modal=document.getElementById('modal');
+  setTimeout(()=>{ modal.classList.add('show'); requestAnimationFrame(()=>requestAnimationFrame(()=>modal.classList.add('in'))); }, 1500);
+  // snow
+  const sn=document.getElementById('snow'); sn.innerHTML='';
+  for(let i=0;i<70;i++){
+    const s=document.createElement('span');
+    const sz=2+Math.random()*4;
+    s.style.cssText=`left:${Math.random()*100}vw;width:${sz}px;height:${sz}px;opacity:${.4+Math.random()*.5};animation-duration:${7+Math.random()*9}s;animation-delay:${-Math.random()*16}s;--dx:${(Math.random()*80-40).toFixed(0)}px`;
+    sn.appendChild(s);
+  }
+  sn.classList.add('on');
+}
+
+// ---------- wiring ----------
+document.querySelectorAll('#levels button').forEach(b=>b.addEventListener('click',()=>{
+  if(busy) return;
+  document.querySelectorAll('#levels button').forEach(x=>x.classList.toggle('on',x===b));
+  level=b.dataset.l; draw(); load();
+}));
+document.getElementById('undo').addEventListener('click',undo);
+document.getElementById('restart').addEventListener('click',restart);
+document.getElementById('next').addEventListener('click',next);
+document.getElementById('again').addEventListener('click',next);
+function closeModal(){ const m=document.getElementById('modal'); m.classList.remove('in'); setTimeout(()=>m.classList.remove('show'),600); }
+document.getElementById('admire').addEventListener('click',closeModal);
+document.getElementById('modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal(); });
+
+// stars
+(function(){
+  const c=document.getElementById('stars'), x=c.getContext('2d');
+  function draw(){
+    const w=c.width=innerWidth*devicePixelRatio, h=c.height=innerHeight*devicePixelRatio;
+    x.clearRect(0,0,w,h);
+    let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+    for(let i=0;i<160;i++){
+      const px=rnd()*w, py=rnd()*h*0.9, r=(0.4+rnd()*1.2)*devicePixelRatio;
+      x.globalAlpha=0.25+rnd()*0.6; x.fillStyle='#fff';
+      x.beginPath(); x.arc(px,py,r,0,7); x.fill();
+    }
+  }
+  draw(); addEventListener('resize',draw);
+})();
+
+document.querySelector('#levels button[data-l="easy"]').classList.add('on');
+draw(); load();
+</script>
+<script data-goatcounter="https://steffenhuck.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
